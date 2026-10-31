@@ -135,6 +135,10 @@ class Section:
     _html_source: Optional[str] = field(default=None, repr=False)  # HTML source for TOC table extraction
     _section_extractor: Optional[Any] = field(default=None, repr=False)  # Section extractor for TOC sections
     covered_items: Tuple[str, ...] = ()  # All items under a combined heading, e.g. ('1', '2')
+    # Element ordinals in Document.source_tree, never text/node-walk offsets.
+    # None means the detector cannot establish a DOM boundary (e.g. page index).
+    source_start: Optional[int] = None
+    source_end: Optional[int] = None
 
     @property
     def kind(self) -> str:
@@ -177,6 +181,10 @@ class Section:
         usable, this falls back to :meth:`text` so callers never get a
         regression versus the plain-text output.
         """
+        if self.detection_method == 'index' and self._text_extractor is not None:
+            from edgar.documents.local_patches import index_markdown
+            return index_markdown(self)
+
         if self.detection_method == 'toc' and self._text_extractor is not None:
             rendered = self._markdown_from_toc_section()
             if rendered:
@@ -877,6 +885,11 @@ class Document:
     # Core properties
     root: Node
     metadata: DocumentMetadata = field(default_factory=DocumentMetadata)
+
+    # Opt-in source tracking (local_patches.source_position): the parsed tree, and
+    # its elements in document order, one live proxy each so they compare by identity.
+    source_tree: Optional[Any] = field(default=None, repr=False)
+    _source_elements: list = field(default_factory=list, repr=False)
 
     # Cached extractions
     _sections: Optional[Sections] = field(default=None, init=False, repr=False)

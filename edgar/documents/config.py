@@ -83,6 +83,7 @@ class ParserConfig:
 
     # Section detection
     detect_sections: bool = True
+    track_source: bool = False  # Retain the parsed DOM and explicit section source positions
     eager_section_extraction: bool = False  # Extract sections during parsing vs. on first access (default: lazy)
     form: Optional[str] = None  # Required for section detection (e.g. '10-K', '10-Q', '8-K')
     detection_thresholds: DetectionThresholds = field(default_factory=DetectionThresholds)

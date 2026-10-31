@@ -114,6 +114,10 @@ class HTMLPreprocessor:
         # Remove XML declaration if present
         html = remove_xml_declaration(html)
 
+        # The cleanups below see placeholders where attribute values were.
+        from edgar.documents.local_patches import hold_attribute_values, restore_attribute_values
+        html, values = hold_attribute_values(html)
+
         # Fix common character encoding issues
         html = self._fix_encoding_issues(html)
 
@@ -136,6 +140,7 @@ class HTMLPreprocessor:
         # Fix common HTML issues
         html = self._fix_common_issues(html)
 
+        html = restore_attribute_values(html, values)
         return html
 
     def _fix_encoding_issues(self, html: str) -> str:
@@ -244,9 +249,15 @@ class HTMLPreprocessor:
         filer drew with a styled spacer element, and removing it would glue the words
         either side. A genuinely empty tag leaves nothing.
         """
+        from edgar.documents.local_patches import has_id
+
+        # In tracked mode an empty tag with an id stays: a TOC link can point at it.
+        def keep(match):
+            return self.config.track_source and has_id(match[0])
+
         # Use pre-compiled combined patterns instead of looping
-        html = self._compiled_patterns['empty_tags'].sub(lambda m: ' ' if m.group(1) else '', html)
-        html = self._compiled_patterns['empty_self_closing'].sub('', html)
+        html = self._compiled_patterns['empty_tags'].sub(lambda m: m[0] if keep(m) else ' ' if m.group(1) else '', html)
+        html = self._compiled_patterns['empty_self_closing'].sub(lambda m: m[0] if keep(m) else '', html)
 
         # The substitution above can put a space next to one the whitespace pass already
         # left, so re-collapse. Skipped when whitespace is preserved verbatim.

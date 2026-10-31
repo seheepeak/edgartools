@@ -701,10 +701,14 @@ class SectionExtractor:
         def _node_position(node: Node) -> int:
             return _pos_map.get(id(node), 0)
 
+        from edgar.documents.local_patches import follows_reference, lists_items
+
         # Strategy 1: Find all heading nodes (most reliable)
         heading_nodes = document.root.find(lambda n: isinstance(n, HeadingNode))
 
         for node in heading_nodes:
+            if follows_reference(node):  # "Also see <span>Risk factors</span>" points elsewhere
+                continue
             text = node.text()
             if text:
                 # Get position in document
@@ -857,6 +861,9 @@ class SectionExtractor:
                 # `financial_statements` (edgartools-4agg).
                 header_cell_rows = [list(hr) for hr in (table.headers or [])]
                 body_cell_rows = [list(row.cells) for row in table.rows]
+
+                if lists_items(header_cell_rows + body_cell_rows):  # a TOC heads none of its Items
+                    continue
 
                 for cells in header_cell_rows + body_cell_rows:
                     # Check each cell for Item pattern
@@ -1534,6 +1541,9 @@ class SectionExtractor:
                     if part is None:
                         part = schema_part
 
+            from edgar.documents.local_patches import source_span
+            source_start, source_end = source_span(document, walk, start_pos, end_pos)
+
             # Create Section object
             section = Section(
                 name=section_name,
@@ -1541,6 +1551,8 @@ class SectionExtractor:
                 node=section_node,
                 start_offset=start_pos,
                 end_offset=end_pos,
+                source_start=source_start,
+                source_end=source_end,
                 confidence=confidence,
                 detection_method=detection_method,
                 part=part,

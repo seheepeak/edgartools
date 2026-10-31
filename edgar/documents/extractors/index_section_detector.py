@@ -155,15 +155,20 @@ def _make_text_extractor(index, item_id: str):
     cache: Dict[bool, str] = {}
 
     def extract_text(section_name=None, **kwargs):
-        clean = bool(kwargs.get('clean', True))
-        if clean in cache:
-            return cache[clean]
+        # Keyed by format alone: `clean` does not change the output.
+        markdown = kwargs.get('format') == 'markdown'
+        if markdown in cache:
+            return cache[markdown]
 
-        from edgar.documents import parse_html
+        from edgar.documents import ParserConfig, parse_html
 
         item_html = index.extract_item_content(item_id)
-        text = parse_html(item_html).text() if item_html else ""
-        cache[clean] = text
+        if item_html:
+            parsed = parse_html(item_html, ParserConfig(detect_sections=False, extract_xbrl=False))
+            text = parsed.to_markdown() if markdown else parsed.text()
+        else:
+            text = ""
+        cache[markdown] = text
         return text
 
     return extract_text
